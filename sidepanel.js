@@ -1,277 +1,297 @@
-(async function() {
-  let analyticsData = {
-      timeSpent: 0,
-      interactions: {
-          takeaways: 0,
-          memoryCues: 0,
-          relatedConcepts: 0,
-          quizQuestions: 0
-      }
+(function () {
+  'use strict';
+
+  const analyticsData = {
+    timeSpent: 0,
+    interactions: {
+      takeaways: 0,
+      memoryCues: 0,
+      relatedConcepts: 0,
+      quizQuestions: 0
+    }
   };
 
-  let startTime;
+  let readingStartTime = Date.now();
+  let breakReminderShown = false;
+  let currentRequestId = 0;
 
-  function startTimer() {
-      startTime = new Date();
-  }
-
-  function stopTimer() {
-      const endTime = new Date();
-      analyticsData.timeSpent += (endTime - startTime) / 1000; // Time in seconds
+  function setList(id, items) {
+    const element = document.getElementById(id);
+    if (!element) return;
+    element.replaceChildren();
+    items.forEach((item) => {
+      const li = document.createElement('li');
+      li.textContent = item;
+      element.appendChild(li);
+    });
   }
 
   function trackInteraction(section) {
-      if (analyticsData.interactions[section] !== undefined) {
-          analyticsData.interactions[section]++;
-      }
+    if (Object.prototype.hasOwnProperty.call(analyticsData.interactions, section)) {
+      analyticsData.interactions[section]++;
+      displayAnalytics();
+    }
   }
 
   function displayAnalytics() {
-      const analyticsElement = document.getElementById('reading-analytics');
-      analyticsElement.innerHTML = `
-          <h3>Reading Analytics</h3>
-          <p>Time Spent Reading: ${analyticsData.timeSpent.toFixed(2)} seconds</p>
-          <p>Key Takeaways Interactions: ${analyticsData.interactions.takeaways}</p>
-          <p>Memory Cues Interactions: ${analyticsData.interactions.memoryCues}</p>
-          <p>Related Concepts Interactions: ${analyticsData.interactions.relatedConcepts}</p>
-          <p>Quiz Questions Interactions: ${analyticsData.interactions.quizQuestions}</p>
-      `;
+    analyticsData.timeSpent = (Date.now() - readingStartTime) / 1000;
+    const element = document.getElementById('reading-analytics');
+    if (!element) return;
+    element.replaceChildren();
+
+    [
+      `Time Spent Reading: ${analyticsData.timeSpent.toFixed(2)} seconds`,
+      `Key Takeaways Interactions: ${analyticsData.interactions.takeaways}`,
+      `Memory Cues Interactions: ${analyticsData.interactions.memoryCues}`,
+      `Related Concepts Interactions: ${analyticsData.interactions.relatedConcepts}`,
+      `Quiz Questions Interactions: ${analyticsData.interactions.quizQuestions}`
+    ].forEach((line) => {
+      const p = document.createElement('p');
+      p.textContent = line;
+      element.appendChild(p);
+    });
   }
-    async function chromeAISummarizeText(textToSummarize) {
-        if (!textToSummarize) {
-            document.getElementById('summarization-text').innerText = "No text selected.";
-            return;
-        }
 
-        document.getElementById('summarization-text').innerText = "Summarizing...";
-        try {
-            const summarizerCapabilities = await ai.summarizer.capabilities();
-            if (summarizerCapabilities.available === 'no') {
-                document.getElementById('summarization-text').innerText = "Summarizer API not supported.";
-                return;
-            }
-
-            const summarizer = await ai.summarizer.create({ type: 'key-points', format: 'plain-text' });
-            const summary = await summarizer.summarize(textToSummarize);
-
-
-            if (summary) {
-                document.getElementById('summarization-text').innerText = summary;
-                saveSummary(summary);
-                analyzeEmotion(summary);
-                generateResearchLinks(summary);
-
-            // New: Extract and display key takeaways
-                const takeaways = extractKeyTakeaways(summary);
-                displayKeyTakeaways(takeaways);
-
-            // New: Generate and display memory cues
-                const memoryCues = generateMemoryCues(summary);
-                displayMemoryCues(memoryCues);
-
-            // New: Fetch and display related concepts
-                const relatedConcepts = await fetchRelatedConcepts(summary);
-                displayRelatedConcepts(relatedConcepts);
-
-            // New: Generate and display quiz questions
-              const quizQuestions = generateQuizQuestions(summary);
-              displayQuiz(quizQuestions);
-           } else {
-            document.getElementById('summarization-text').innerText = "No summary generated.";
-        }
-  
   function extractKeyTakeaways(summary) {
-        const sentences = summary.split('.').filter(sentence => sentence.trim() !== '');
-        const keyTakeaways = sentences.slice(0, 3);
-        return keyTakeaways;
-    }
-
-  function displayKeyTakeaways(takeaways) {
-        const takeawaysElement = document.getElementById('key-takeaways');
-        takeawaysElement.innerHTML = '';
-
-        takeaways.forEach(takeaway => {
-            const li = document.createElement('li');
-            li.innerText = takeaway;
-            takeawaysElement.appendChild(li);
-        });
-    }
+    const sentences = (summary.match(/[^.!?]+[.!?]?/g) || [])
+      .map((sentence) => sentence.trim())
+      .filter(Boolean);
+    return sentences.slice(0, 3);
+  }
 
   function generateMemoryCues(summary) {
-        const cues = [];
-        const keywords = ['neuroplasticity', 'photosynthesis', 'quantum mechanics'];
+    const keywords = summary.toLowerCase().match(/\b[a-z][a-z'-]{4,}\b/g) || [];
+    const stopWords = new Set(['about', 'these', 'their', 'which', 'where', 'while', 'there', 'would', 'could', 'should']);
+    const uniqueKeywords = [...new Set(keywords)]
+      .filter((word) => !stopWords.has(word))
+      .slice(0, 3);
 
-        keywords.forEach(keyword => {
-            if (summary.includes(keyword)) {
-                cues.push(`Remember: ${keyword} is like Play-Doh; it changes shape with learning!`);
-            }
-        });
-
-        return cues;
+    if (!uniqueKeywords.length) {
+      return ['Turn the main idea into a short phrase or mental image to remember it.'];
     }
 
-  function displayMemoryCues(cues) {
-        const cuesElement = document.getElementById('memory-cues');
-        cuesElement.innerHTML = '';
-
-        cues.forEach(cue => {
-            const li = document.createElement('li');
-            li.innerText = cue;
-            cuesElement.appendChild(li);
-        });
-    }
+    return uniqueKeywords.map((keyword) =>
+      `Remember "${keyword}" by linking it to a vivid image or a personal example.`
+    );
+  }
 
   function generateQuizQuestions(summary) {
-        // Example logic to create quiz questions based on the summary
-        const questions = [
-            { question: "What is neuroplasticity?", answer: "The brain's ability to reorganize itself." },
-            { question: "What is photosynthesis?", answer: "The process by which plants convert sunlight into energy." }
-        ];
-        return questions;
-    }
-
-  function displayRelatedConcepts(concepts) {
-        const conceptsElement = document.getElementById('related-concepts');
-        conceptsElement.innerHTML = '';
-
-        concepts.forEach(concept => {
-            const li = document.createElement('li');
-            li.innerText = concept;
-            conceptsElement.appendChild(li);
-        });
-    }
+    return extractKeyTakeaways(summary).map((sentence) => ({
+      question: `Which key point is described by: "${sentence.trim().replace(/[.!?]+$/, '')}"?`,
+      answer: sentence.trim()
+    }));
+  }
 
   function displayQuiz(questions) {
-        const quizElement = document.getElementById('quiz-questions');
-        quizElement.innerHTML = '';
+    const list = document.getElementById('quiz-questions');
+    if (!list) return;
+    list.replaceChildren();
 
-        questions.forEach((q, index) => {
-            const li = document.createElement('li');
-            li.innerText = `${index + 1}. ${q.question}`;
-            quizElement.appendChild(li);
-        });
-    }
-// Generate Research Links
-  function generateQuiz(questions) {
-      const quizContainer = document.getElementById('quiz-container');
-      quizContainer.innerHTML = ''; // Clear previous quiz
-      generateQuiz(questions);  
-  } 
-  function generateQuizeScore(questions) {  
-      const quizScore = document.getElementById('quiz-score');
-      generateQuizeScore(questions);  
-  } 
+    questions.forEach((question, index) => {
+      const li = document.createElement('li');
+      const details = document.createElement('details');
+      const summary = document.createElement('summary');
+      const answer = document.createElement('p');
+      summary.textContent = `${index + 1}. ${question.question}`;
+      answer.textContent = `Answer: ${question.answer}`;
+      details.append(summary, answer);
+      li.appendChild(details);
+      list.appendChild(li);
+    });
+  }
 
   function saveSummary(summary) {
-    chrome.storage.local.get({ notes: [] }, (data) => {
-        const updatedNotes = [...data.notes, summary].slice(-5); // Last 5 summaries
-        chrome.storage.local.set({ notes: updatedNotes });
-        document.getElementById('notes-textarea').value = updatedNotes.join("\n\n");
-   });
+    chrome.storage.local.get({ notes: [], lastHighlightedNote: '' }, (data) => {
+      const sourceNotes = data.lastHighlightedNote
+        ? [`Selected text: ${data.lastHighlightedNote}`, `Summary: ${summary}`]
+        : [`Summary: ${summary}`];
+      const updatedNotes = [...data.notes, ...sourceNotes].slice(-10);
+
+      chrome.storage.local.set({ notes: updatedNotes }, () => {
+        const textarea = document.getElementById('notes-textarea');
+        if (textarea) textarea.value = updatedNotes.join('\n\n');
+      });
+    });
   }
 
   function analyzeEmotion(text) {
-      const positiveWords = ['happy', 'great', 'excellent'];
-      const negativeWords = ['sad', 'bad', 'terrible'];
+    const positiveWords = new Set(['happy', 'great', 'excellent', 'positive', 'success', 'love', 'good']);
+    const negativeWords = new Set(['sad', 'bad', 'terrible', 'negative', 'failure', 'hate', 'poor']);
+    let score = 0;
 
-      let score = 0;
-      text.split(' ').forEach(word => {
-        if (positiveWords.includes(word)) score++;
-        if (negativeWords.includes(word)) score--;
+    (text.toLowerCase().match(/\b[\w'-]+\b/g) || []).forEach((word) => {
+      if (positiveWords.has(word)) score++;
+      if (negativeWords.has(word)) score--;
     });
 
     const emotionElement = document.getElementById('emotion-analysis');
+    if (!emotionElement) return;
+    emotionElement.className = '';
     if (score > 0) {
-        emotionElement.innerText = "Positive";
-        emotionElement.style.color = "green";
+      emotionElement.textContent = 'Positive';
+      emotionElement.className = 'positive';
     } else if (score < 0) {
-        emotionElement.innerText = "Negative";
-        emotionElement.style.color = "red";
+      emotionElement.textContent = 'Negative';
+      emotionElement.className = 'negative';
     } else {
-        emotionElement.innerText = "Neutral";
+      emotionElement.textContent = 'Neutral';
     }
   }
 
   function generateResearchLinks(text) {
-      const researchSection = document.getElementById('research-links');
-      researchSection.innerHTML = '';
+    const section = document.getElementById('research-links');
+    if (!section) return;
+    section.replaceChildren();
 
-      const googleLink = `https://www.google.com/search?q=${encodeURIComponent(text)}`;
-      const wikiLink = `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(text)}`;
-
-      researchSection.innerHTML = `
-        <li><a href="${googleLink}" target="_blank">Google</a></li>
-        <li><a href="${wikiLink}" target="_blank">Wikipedia</a></li>
-    `;
-  }
-  // Wrap this in async to call it when the page loads
-  async function initializeSummarization() {
-      chrome.storage.local.get('lastTextToSummarize', async ({ lastTextToSummarize }) => {
-      if (lastTextToSummarize) {
-          await chromeAISummarizeText(lastTextToSummarize);
-      }
+    [
+      ['Google', `https://www.google.com/search?q=${encodeURIComponent(text)}`],
+      ['Wikipedia', `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(text)}`]
+    ].forEach(([label, url]) => {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = label;
+      li.appendChild(link);
+      section.appendChild(li);
     });
   }
 
-  function displayKeyTakeaways(takeaways) {
-      const takeawaysElement = document.getElementById('key-takeaways');
-      takeawaysElement.innerHTML = takeaways.map(t => `<li>${t}</li>`).join('');
-  }
-
-  function generateMemoryCues(text) {
-  // Placeholder for a lightweight NLP-based mnemonic generator
-      const cues = [
-    "Think of your brain as Play-Doh—it molds and changes with learning.",
-    // Add more cues based on keywords in the text
-    ];
-  displayMemoryCues(cues);
-  }
-
-  function displayMemoryCues(cues) {
-      const cuesElement = document.getElementById('memory-cues');
-      cuesElement.innerHTML = cues.map(c => `<li>${c}</li>`).join('');
-  }
-
   async function fetchRelatedConcepts(text) {
-      const response = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(text)}&format=json`);
+    const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(text)}&format=json&origin=*`;
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Wikipedia request failed: ${response.status}`);
       const data = await response.json();
-      displayRelatedConcepts(data.query.search);
-  }
-
-  function displayRelatedConcepts(relatedConcepts) {
-      const conceptsElement = document.getElementById('related-concepts');
-      conceptsElement.innerHTML = relatedConcepts.map(c => `<li>${c.title}</li>`).join('');
-  }
-
-  function generateQuiz(questions) {
-    // Generate quiz questions based on the summary
-      const quizElement = document.getElementById('quiz-section');
-      quizElement.innerHTML = questions.map(q => `<li>${q.question}</li>`).join('');
-  }
-
-    chrome.storage.local.get('lastTextToSummarize', ({ lastTextToSummarize }) => {
-      if (lastTextToSummarize) chromeAISummarizeText(lastTextToSummarize);
-  });
-
-    chrome.storage.local.onChanged.addListener((changes) => {
-      if (changes['lastTextToSummarize']) {
-          chromeAISummarizeText(changes['lastTextToSummarize'].newValue);
-      }
-  });
-    let readingStartTime = Date.now();
-
- window.addEventListener('scroll', () => {
-    const currentTime = Date.now();
-    const timeSpent = (currentTime - readingStartTime) / 1000; // in seconds
-    // Logic to track scroll depth and time spent
-    if (timeSpent > 1200) { // If more than 20 minutes
-      alert("Consider taking a break!");
+      return (data.query?.search || []).slice(0, 5).map((result) => result.title);
+    } catch (error) {
+      console.warn(error);
+      return [];
     }
-  }); 
+  }
 
- initializeSummarization();
- document.getElementById('notes-textarea').addEventListener('input', () => {
-    chrome.storage.local.set({ notes: document.getElementById('notes-textarea').value.split('\n\n') });
-  
-    await initializeSummarization();
+  async function chromeAISummarizeText(textToSummarize) {
+    const requestId = ++currentRequestId;
+    const summaryElement = document.getElementById('summarization-text');
+    const cleanText = (textToSummarize || '').trim();
+
+    if (!cleanText) {
+      if (summaryElement) summaryElement.textContent = 'No text selected.';
+      return;
+    }
+
+    if (summaryElement) summaryElement.textContent = 'Summarizing...';
+
+    try {
+      const summarizerApi = globalThis.Summarizer || globalThis.ai?.summarizer;
+      if (!summarizerApi) {
+        throw new Error('The Chrome Summarizer API is not available.');
+      }
+
+      const availability = typeof summarizerApi.availability === 'function'
+        ? await summarizerApi.availability({
+            type: 'key-points',
+            format: 'plain-text',
+            length: 'medium'
+          })
+        : (await summarizerApi.capabilities()).available;
+
+      if (availability === 'no' || availability === 'unavailable') {
+        throw new Error('The Summarizer API is not supported or enabled.');
+      }
+
+      const summarizer = await summarizerApi.create({
+        type: 'key-points',
+        format: 'plain-text',
+        length: 'medium'
+      });
+      const summary = await summarizer.summarize(cleanText);
+
+      if (requestId !== currentRequestId) return;
+      if (!summary) {
+        if (summaryElement) summaryElement.textContent = 'No summary generated.';
+        return;
+      }
+
+      if (summaryElement) summaryElement.textContent = summary;
+      saveSummary(summary);
+      analyzeEmotion(summary);
+      generateResearchLinks(summary);
+
+      const takeaways = extractKeyTakeaways(summary);
+      setList('key-takeaways', takeaways);
+      trackInteraction('takeaways');
+
+      setList('memory-cues', generateMemoryCues(summary));
+      trackInteraction('memoryCues');
+
+      const relatedConcepts = await fetchRelatedConcepts(summary);
+      if (requestId === currentRequestId) {
+        setList(
+          'related-concepts',
+          relatedConcepts.length ? relatedConcepts : ['No related concepts found.']
+        );
+        trackInteraction('relatedConcepts');
+
+        displayQuiz(generateQuizQuestions(summary));
+        trackInteraction('quizQuestions');
+      }
+
+      summarizer.destroy?.();
+    } catch (error) {
+      if (requestId !== currentRequestId) return;
+      console.error(error);
+      if (summaryElement) {
+        summaryElement.textContent = `Unable to summarize: ${error.message || 'Unknown error'}`;
+      }
+    }
+  }
+
+  function initializeSummarization() {
+    chrome.storage.local.get(
+      { lastTextToSummarize: '', notes: [] },
+      ({ lastTextToSummarize, notes }) => {
+      const textarea = document.getElementById('notes-textarea');
+      if (textarea) textarea.value = (notes || []).join('\n\n');
+      if (lastTextToSummarize) {
+        chromeAISummarizeText(lastTextToSummarize);
+      }
+      }
+    );
+  }
+
+  chrome.storage.local.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'local') return;
+    if (changes.lastTextToSummarize) {
+      chromeAISummarizeText(changes.lastTextToSummarize.newValue);
+    }
+
+    if (changes.notes) {
+      const textarea = document.getElementById('notes-textarea');
+      if (textarea) {
+        textarea.value = (changes.notes.newValue || []).join('\n\n');
+      }
+    }
+  });
+
+  const notesTextarea = document.getElementById('notes-textarea');
+  notesTextarea?.addEventListener('input', (event) => {
+    chrome.storage.local.set({
+      notes: event.target.value.split(/\n{2,}/).filter((note) => note.trim())
+    });
+  });
+
+  window.addEventListener('scroll', () => {
+    displayAnalytics();
+    const timeSpentSeconds = (Date.now() - readingStartTime) / 1000;
+    if (timeSpentSeconds > 1200 && !breakReminderShown) {
+      breakReminderShown = true;
+      alert('Consider taking a break!');
+    }
+  }, { passive: true });
+
+  setInterval(displayAnalytics, 5000);
+  initializeSummarization();
+  displayAnalytics();
 })();

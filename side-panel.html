@@ -1,22 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BalloAi-</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BalloAi</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Summary</h1>
-  <hr />
-  <p id="select-text-to-summarize">Select text to get a summary.</p>
+  <main>
+    <h1>BalloAi Summary</h1>
+    <p id="select-text-to-summarize">Select text to get a summary.</p>
+    <p id="summarization-text" aria-live="polite"></p>
 
-  <div>
-      <p id="summarization-text"></p>
-  </div>
-
-  <!-- New Learning Insights Panel -->
-  <div id="learning-insights">
+    <div id="learning-insights">
       <h2>Learning Insights</h2>
 
       <div>
@@ -29,31 +25,37 @@
         <ul id="memory-cues"></ul>
       </div>
 
-    <div>
-      <h3>Related Concepts</h3>
-      <ul id="related-concepts"></ul>
-    </div>
-  
-    <div>
-      <h3>Quiz Questions</h3>
-      <ul id="quiz-questions"></ul>
-    </div>
+      <div>
+        <h3>Related Concepts</h3>
+        <ul id="related-concepts"></ul>
+      </div>
 
-    <div>
-      <h3>Reading Analytics</h3>
-      <div id="reading-analytics"></div>
+      <div>
+        <h3>Quiz Questions</h3>
+        <ul id="quiz-questions"></ul>
+      </div>
+
+      <div>
+        <h3>Emotion Analysis</h3>
+        <p id="emotion-analysis" aria-live="polite"></p>
+      </div>
+
+      <div>
+        <h3>Reading Analytics</h3>
+        <div id="reading-analytics"></div>
+      </div>
+
+      <div class="notes-section">
+        <h3>Notes</h3>
+        <label for="notes-textarea">Saved summaries and notes</label>
+        <textarea id="notes-textarea" rows="8"></textarea>
+      </div>
+
+      <h3>Further Research</h3>
+      <ul id="research-links"></ul>
     </div>
+  </main>
 
-    <!-- Notes Section -->
-  <div class="notes-section">
-      <h3>Notes</h3>
-      <div id="notes-container"></div>
-  </div>
-    
-    <!-- Further Research -->
-    <h3>Further Research</h3>
-    <div id="research-section"></div>
-
-    <script src="sidepanel.js">type="module"</script>
+  <script src="sidepanel.js"></script>
 </body>
 </html>
